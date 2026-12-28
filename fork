@@ -1,0 +1,68 @@
+In an operating system, fork() is a system call used to create a new process (called the child process) that is an exact duplicate of the calling process (the parent process).
+For GATE CS/IT, questions on fork() almost always test your ability to calculate the total number of processes created, predict output strings, or understand memory and return values.
+
+1. Core Mechanics of fork()
+
+When a process executes fork(), the OS creates a separate address space for the child process.
+• Execution Point: Both parent and child resume execution from the very next instruction immediately following the fork() call.
+• Memory Space: The child receives an identical copy of the parent's code, data, heap, and stack segments (optimized using Copy-on-Write in modern OS). Changing a variable in the child does not affect the variable in the parent.
+• Return Values (Crucial for GATE):
+	• Returns 0 to the newly created child process.
+	• Returns > 0 (the Child's PID) to the parent process.
+	• Returns -1 to the parent if process creation fails (no child is created).
+
+2. Essential GATE Formulas & Shortcuts
+
+
+A. Consecutive fork() Calls
+
+If a program executes n consecutive fork() statements without any conditions or loops:
+• Total number of processes = \(2^{n}\)
+• Total number of child processes created = \(2^n - 1\)
+
+B. fork() Inside a for Loop
+
+If fork() is placed inside a loop that runs n times (for(int i = 0; i < n; i++) fork();):
+• Each iteration doubles the existing number of processes.
+• Total processes = \(2^{n}\) (Child processes = \(2^n - 1\)).
+
+C. fork() with Short-Circuit Logical Operators (&& and ||)
+
+GATE loves combining fork() with boolean logic. Remember C language short-circuit evaluation:
+• fork() && fork():
+	• The right side only executes if the left side evaluates to true (non-zero).
+	• Since fork() returns 0 in the child, the child stops evaluating &&. Only the parent proceeds to the second fork().
+	• Total processes = 3 (1 original parent + 2 children).
+• fork() || fork():
+	• The right side only executes if the left side evaluates to false (0).
+	• Since fork() returns a positive PID (true) in the parent, the parent stops evaluating ||. Only the child proceeds to the second fork().
+	• Total processes = 3 (1 original parent + 2 children).
+
+3. Classic GATE Practice Question
+
+Question: How many times will "GATE" be printed by the following C program?
+c
+#include <stdio.h>
+#include <unistd.h>
+
+int main() {
+    if (fork() && fork()) {
+        fork();
+    }
+    printf("GATE\n");
+    return 0;
+}
+Use code with caution.
+Step-by-Step Solution:
+1. First fork(): Creates Child 1 (C₁).
+	• For Parent (P): First fork() returns PID (>0, True), so P evaluates the second fork().
+	• For C₁: First fork() returns 0 (False). Short-circuit occurs! C₁ exits the if condition and moves straight to printf. (1 process so far)
+2. Second fork() (executed only by P): Creates Child 2 (C₂).
+	• For P: Second fork() returns PID (>0, True). The if condition is True, so P enters the if block.
+	• For C₂: Second fork() returns 0 (False). C₂ skips the if block and moves to printf. (2 processes so far)
+3. Third fork() (inside if, executed only by P): Creates Child 3 (C₃).
+	• Both P and C₃ finish the if block and move to printf. (2 more processes)
+Answer: Total active processes reaching printf = \(1 (C_1) + 1 (C_2) + 1 (P) + 1 (C_3) = \mathbf{4}\) times.
+(Tip: Always draw a fork tree branching left for Parent (>0) and right for Child (0) during the exam to avoid miscounting.)
+Would you like to:
+Solve 2–3 previous year GATE questions involving fork() with printf buffering (\n vs no \n) or loops?Review the difference between fork(), vfork(), and exec()?
