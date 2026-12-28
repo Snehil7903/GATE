@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GATE CS DBMS — Interactive 3D Revision Flowchart</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #05070e;
+      --glass: rgba(13, 18, 30, 0.72);
+      --glass-strong: rgba(10, 14, 24, 0.88);
+      --border: rgba(255, 255, 255, 0.1);
+      --border-bright: rgba(255, 255, 255, 0.22);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #0c1428 0%, #05070e 75%);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* Top HUD */
+    .top-bar {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .brand, .controls-group {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .brand-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 14px #38bdf8;
+      animation: pulse 2.2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+
+    .brand h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .brand span {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-input {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12.5px;
+      padding: 7px 12px;
+      border-radius: 9px;
+      width: 210px;
+      outline: none;
+      transition: all 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+      background: rgba(255, 255, 255, 0.1);
+      width: 250px;
+    }
+
+    .search-results {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      background: var(--glass-strong);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--border-bright);
+      border-radius: 12px;
+      max-height: 280px;
+      overflow-y: auto;
+      display: none;
+      z-index: 30;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .search-item {
+      padding: 9px 12px;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      transition: background 0.15s;
+    }
+
+    .search-item:hover { background: rgba(255, 255, 255, 0.09); }
+    .search-item small { color: var(--muted); font-size: 10.5px; }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: var(--border-bright);
+    }
+
+    .btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.6);
+      color: #e0f2fe;
+    }
+
+    .progress-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      padding-left: 6px;
+      border-left: 1px solid var(--border);
+    }
+
+    .progress-bar-bg {
+      width: 68px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #34d399);
+      transition: width 0.35s ease;
+    }
+
+    /* Bottom Pillar Dock */
+    .bottom-dock {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      max-width: calc(100vw - 32px);
+      overflow-x: auto;
+    }
+
+    .pillar-chip {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #cbd5e1;
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .pillar-chip:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    .pillar-chip.active {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: var(--border-bright);
+      color: #fff;
+    }
+
+    .chip-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Right Revision Drawer */
+    .drawer {
+      position: fixed;
+      top: 76px;
+      right: 16px;
+      bottom: 84px;
+      width: 420px;
+      max-width: calc(100vw - 32px);
+      z-index: 15;
+      background: var(--glass-strong);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--border-bright);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(calc(100% + 28px));
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      user-select: text;
+    }
+
+    .drawer.open { transform: translateX(0); }
+
+    .drawer-header {
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .drawer-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 3px 9px;
+      border-radius: 99px;
+      margin-bottom: 6px;
+    }
+
+    .drawer-title {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .close-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: none;
+      color: var(--muted);
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .close-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+
+    .drawer-body {
+      padding: 16px 20px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .drawer-body::-webkit-scrollbar { width: 6px; }
+    .drawer-body::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 99px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .bullet-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .bullet-list li {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      padding-left: 14px;
+      position: relative;
+    }
+
+    .bullet-list li::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .formula-box {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #bae6fd;
+      white-space: pre-wrap;
+    }
+
+    .trap-box {
+      background: rgba(251, 191, 36, 0.09);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #fde68a;
+    }
+
+    .quiz-box {
+      background: rgba(52, 211, 153, 0.07);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+
+    .quiz-ans {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(52, 211, 153, 0.35);
+      color: #6ee7b7;
+      display: none;
+    }
+
+    .quiz-ans.show { display: block; }
+
+    .drawer-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .revise-btn {
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
+    }
+
+    .revise-btn.done {
+      background: #10b981;
+      border-color: #10b981;
+      color: #032219;
+      font-weight: 600;
+    }
+
+    .hint-badge {
+      position: fixed;
+      left: 16px;
+      bottom: 84px;
+      z-index: 8;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 11.5px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    @media (max-width: 768px) {
+      .hint-badge, .brand span, .progress-pill { display: none; }
+      .search-input { width: 140px; }
+      .search-input:focus { width: 170px; }
+      .drawer { width: calc(100vw - 24px); right: 12px; top: 70px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+
+  <!-- Top Navigation HUD -->
+  <div class="top-bar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>DBMS 3D Flowchart</h1>
+        <span>GATE CS Complete Revision Map</span>
+      </div>
+    </div>
+
+    <div class="controls-group">
+      <div class="search-wrap">
+        <input type="text" id="searchInput" class="search-input" placeholder="Search BCNF, 2PL, B+ Tree..." autocomplete="off" />
+        <div id="searchResults" class="search-results"></div>
+      </div>
+      <button id="tourBtn" class="btn" title="Step through syllabus in order">▶ Tour</button>
+      <button id="rotateBtn" class="btn active" title="Toggle gentle 3D rotation">⟳ Orbit</button>
+      <button id="resetBtn" class="btn" title="Reset camera view">Reset</button>
+      <div class="progress-pill">
+        <span id="progressText">0/25</span>
+        <div class="progress-bar-bg"><div id="progressFill" class="progress-bar-fill"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controls Hint -->
+  <div class="hint-badge">
+    Drag to rotate • Scroll to zoom • Click any 3D node for GATE notes • ← / → to step
+  </div>
+
+  <!-- Bottom Pillar Dock -->
+  <div class="bottom-dock" id="pillarDock"></div>
+
+  <!-- Slide-out Revision Drawer -->
+  <aside class="drawer" id="drawer">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-tag" id="drawerTag">Module</div>
+        <h2 class="drawer-title" id="drawerTitle">Node Title</h2>
+      </div>
+      <button class="close-btn" id="closeDrawer" title="Close (Esc)">✕</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+    <div class="drawer-footer">
+      <div style="display:flex; gap:6px;">
+        <button class="btn" id="prevNodeBtn">← Prev</button>
+        <button class="btn" id="nextNodeBtn">Next →</button>
+      </div>
+      <button class="btn revise-btn" id="markRevisedBtn">✓ Mark Revised</button>
+    </div>
+  </aside>
+
+  <!-- Three.js r128 + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    // =========================================================================
+    // 1. COMPLETE GATE CS DBMS KNOWLEDGE GRAPH DATA
+    // =========================================================================
+    const PILLARS = {
+      core:     { name: "DBMS Core",         color: "#f8fafc", hex: 0xf8fafc },
+      er:       { name: "ER & Relational",   color: "#38bdf8", hex: 0x38bdf8 },
+      sql:      { name: "RA, TRC & SQL",     color: "#a78bfa", hex: 0xa78bfa },
+      norm:     { name: "Normalization",     color: "#34d399", hex: 0x34d399 },
+      txn:      { name: "Transactions",      color: "#fbbf24", hex: 0xfbbf24 },
+      indexing: { name: "Indexing & B+Tree", color: "#fb7185", hex: 0xfb7185 },
+      recovery: { name: "Recovery & Storage",color: "#818cf8", hex: 0x818cf8 }
+    };
+
+    const NODES_DATA = [
+      // --- CENTRAL HUB ---
+      {
+        id: "hub",
+        label: "GATE CS DBMS",
+        pillar: "core",
+        isHub: true,
+        pos: [0, 0, 0],
+        summary: [
+          "Weightage: Typically 6–9 marks in GATE CS (high-scoring, formula + concept driven).",
+          "6 Core Pillars: Data Modeling (ER), Query Languages (RA/SQL), Schema Design (Normalization), Concurrency (Transactions), Storage/Indexing (B/B+ Trees), and Recovery.",
+          "Revision Flow: Follow the numbered clusters clockwise or click '▶ Tour' to revise end-to-end."
+        ],
+        formulas: "High-Yield GATE Numericals:\n• Candidate Key & Superkey Counting\n• Highest Normal Form & Lossless/DP Decomposition\n• Conflict/View Serializability & 2PL Schedules\n• B/B+ Tree Order, Height & Block Access Calculations\n• SQL Correlated Subqueries & Relational Algebra",
+        trap: "Never skip edge cases: NULL in SQL, Weak Entity mapping, BCNF vs 3NF dependency preservation, and Strict vs Cascadeless schedules are classic 2-mark GATE traps.",
+        quiz: {
+          q: "Which normal form always guarantees BOTH a lossless-join and dependency-preserving decomposition?",
+          a: "3NF. (BCNF guarantees lossless-join, but does NOT always guarantee dependency preservation.)"
+        }
+      },
+
+      // --- PILLAR 1: ER & RELATIONAL MODEL ---
+      {
+        id: "er_root",
+        label: "1. ER & Relational",
+        pillar: "er",
+        isPillar: true,
+        parent: "hub",
+        pos: [-16, 8, 12],
+        summary: [
+          "Conceptual design using Entity-Relationship (ER) diagrams mapped into Relational Tables.",
+          "Covers entity types, cardinality ratios, participation constraints, keys, and referential integrity."
+        ],
+        formulas: "Mapping Goal: Minimize number of relational tables while preserving all constraints and avoiding unnecessary NULLs.",
+        trap: "Cardinality in Chen notation vs Crow's foot: always check whether the '1' or 'N' is placed next to the entity or opposite.",
+        quiz: {
+          q: "Can a Weak Entity exist without total participation in its identifying relationship?",
+          a: "No. A weak entity ALWAYS has total participation (double line) and a 1:N (or 1:1) identifying relationship with its owner entity."
+        }
+      },
+      {
+        id: "er_mapping",
+        label: "ER to Table Mapping",
+        pillar: "er",
+        parent: "er_root",
+        pos: [-26, 14, 18],
+        summary: [
+          "Strong Entity → 1 table with its simple attributes (composite attributes flattened).",
+          "Multivalued Attribute → Separate table (PK of entity + multivalued attribute).",
+          "1:1 Relationship → Merge into entity with Total Participation (or either if both partial/total).",
+          "1:N Relationship → Merge into the N-side entity (add PK of 1-side as Foreign Key).",
+          "M:N Relationship → Always requires a separate table (PK = PK1 + PK2 + relationship attributes).",
+          "Weak Entity → Merge with its identifying relationship (PK = Owner PK + Partial Key)."
+        ],
+        formulas: "Min Tables Rule:\n• 1:1 (one total) → 2 tables (or 1 if both total)\n• 1:N → 2 tables (merge on N-side)\n• M:N → 3 tables\n• Weak Entity + Owner → 2 tables",
+        trap: "Merging a 1:N relationship on the 1-side violates 1NF (multivalued values). Merging a partial-participation 1:1 carelessly introduces NULLs.",
+        quiz: {
+          q: "An ER diagram has 2 strong entities E1, E2 with a 1:N relationship R (N on E2) and E1 has 1 multivalued attribute. Minimum tables needed?",
+          a: "3 tables: E1, (E2 + R merged), and 1 separate table for E1's multivalued attribute."
+        }
+      },
+      {
+        id: "keys",
+        label: "Keys & Integrity",
+        pillar: "er",
+        parent: "er_root",
+        pos: [-27, 4, 21],
+        summary: [
+          "Super Key (SK): Any set of attributes uniquely identifying a tuple.",
+          "Candidate Key (CK): Minimal Super Key (no proper subset is a SK).",
+          "Primary Key (PK): One chosen CK (NOT NULL + UNIQUE). Alternate Keys = CKs − PK.",
+          "Foreign Key (FK): References PK/Unique key of parent table (CAN contain NULLs & duplicates).",
+          "Referential Integrity on Parent Delete/Update: RESTRICT/NO ACTION, CASCADE, SET NULL, SET DEFAULT."
+        ],
+        formulas: "Superkey Count (n attributes):\n• 1 CK of size k → 2^(n - k)\n• 2 CKs K1, K2 → |SK(K1)| + |SK(K2)| - |SK(K1 ∪ K2)|\n  = 2^(n-|K1|) + 2^(n-|K2|) - 2^(n-|K1 ∪ K2|)",
+        trap: "Insertion into referencing (child) table can violate FK; Deletion from referenced (parent) table can violate FK. Updating PK in parent or FK in child can both violate FK!",
+        quiz: {
+          q: "Relation R(A,B,C,D) has Candidate Keys {A} and {B,C}. How many Super Keys exist?",
+          a: "2^(4-1) + 2^(4-2) - 2^(4-3) = 8 + 4 - 2 = 10 Super Keys."
+        }
+      },
+
+      // --- PILLAR 2: RELATIONAL ALGEBRA, TRC & SQL ---
+      {
+        id: "sql_root",
+        label: "2. RA, TRC & SQL",
+        pillar: "sql",
+        isPillar: true,
+        parent: "hub",
+        pos: [0, 14, 16],
+        summary: [
+          "Procedural query language (Relational Algebra) vs Non-procedural declarative languages (TRC, DRC, SQL).",
+          "Relational Algebra & Safe TRC/DRC have identical expressive power (Codd's Theorem)."
+        ],
+        formulas: "Basic RA Operators (6): σ (Select), π (Project), × (Cartesian), ∪ (Union), − (Set Diff), ρ (Rename)\nDerived Operators: ∩ (Intersection), ⋈ (Join), ÷ (Division)",
+        trap: "Relational Algebra works on SETS (automatically eliminates duplicates). SQL works on MULTI-SETS / BAGS (keeps duplicates unless DISTINCT is used).",
+        quiz: {
+          q: "Can Relational Algebra express transitive closure (e.g., all ancestors of a person) or aggregate functions like SUM?",
+          a: "Basic Relational Algebra cannot express transitive closure (recursion) or aggregates (extended RA adds γ for aggregation)."
+        }
+      },
+      {
+        id: "ra_ops",
+        label: "RA Joins & Division",
+        pillar: "sql",
+        parent: "sql_root",
+        pos: [-8, 23, 22],
+        summary: [
+          "Natural Join (R ⋈ S): Equi-join on all common attributes + removes duplicate common columns.",
+          "No common attributes? Natural Join degrades to Cartesian Product (R × S).",
+          "Outer Joins (⟕ Left, ⟖ Right, ⟗ Full): Preserve unmatched tuples padded with NULLs.",
+          "Division (R ÷ S): Finds tuples in R associated with ALL tuples in S (e.g., 'students enrolled in ALL courses')."
+        ],
+        formulas: "Division in Basic RA (R(A,B) ÷ S(B)):\nπ_A(R) − π_A( (π_A(R) × S) − R )\n\nJoin Cardinality (|R|=m, |S|=n):\n• 0 ≤ |R ⋈ S| ≤ m·n\n• If common attr is FK in R referencing PK in S:\n  |R ⋈ S| ≤ m (exact m if FK is NOT NULL)",
+        trap: "Division is the #1 favorite GATE RA question! Watch out for 'at least all' vs 'exactly all' and remember Division uses Set Difference (−) twice.",
+        quiz: {
+          q: "If R has 10 tuples, S has 5 tuples, and they share NO common attribute, how many tuples are in R ⋈ S?",
+          a: "50 tuples (Natural join with no common attributes = Cartesian Product)."
+        }
+      },
+      {
+        id: "trc_drc",
+        label: "TRC & DRC Calculus",
+        pillar: "sql",
+        parent: "sql_root",
+        pos: [0, 25, 25],
+        summary: [
+          "Tuple Relational Calculus (TRC): { t | P(t) } — variables range over tuples.",
+          "Domain Relational Calculus (DRC): { <x1, x2...> | P(x1, x2...) } — variables range over attribute domains.",
+          "Safe Expression: Guaranteed to return a finite number of tuples belonging to the domain of the formula."
+        ],
+        formulas: "Quantifier Equivalences:\n∀x P(x)  ≡  ¬∃x (¬P(x))\n∃x P(x)  ≡  ¬∀x (¬P(x))\nP → Q    ≡  ¬P ∨ Q",
+        trap: "Unsafe expression example: { t | ¬(t ∈ R) } returns infinite tuples not in R. Always verify quantifier scope when translating TRC to English!",
+        quiz: {
+          q: "In TRC, what does { t.name | Student(t) ∧ ¬∃c (Course(c) ∧ ¬Enrolled(t.id, c.id)) } return?",
+          a: "Names of students enrolled in ALL courses (double negation of 'there exists a course they are NOT enrolled in')."
+        }
+      },
+      {
+        id: "sql_core",
+        label: "SQL Order & Traps",
+        pillar: "sql",
+        parent: "sql_root",
+        pos: [10, 22, 21],
+        summary: [
+          "Execution Order: FROM → JOIN → WHERE → GROUP BY → HAVING → SELECT → DISTINCT → ORDER BY → LIMIT.",
+          "WHERE filters rows BEFORE grouping (cannot use aggregates). HAVING filters groups AFTER grouping.",
+          "3-Valued Logic (TRUE, FALSE, UNKNOWN): Any comparison with NULL (=, !=, <, >) evaluates to UNKNOWN. Use IS NULL / IS NOT NULL.",
+          "Aggregates (SUM, AVG, MIN, MAX, COUNT(col)) ignore NULLs; ONLY COUNT(*) counts rows with NULLs."
+        ],
+        formulas: "Subquery Operators:\n• x > ANY (S)  ≡  x > MIN(S)  [FALSE if S empty]\n• x > ALL (S)  ≡  x > MAX(S)  [TRUE  if S empty!]\n• x IN (S)     ≡  x = ANY (S)\n• x NOT IN (S) ≡  x != ALL (S)",
+        trap: "CRITICAL GATE TRAP: If subquery S contains even ONE NULL, `x NOT IN (S)` ALWAYS returns EMPTY (0 rows) because `x != NULL` is UNKNOWN! Use `NOT EXISTS` instead.",
+        quiz: {
+          q: "What does `SELECT * FROM T WHERE val > ALL (SELECT val FROM EmptyTable)` return?",
+          a: "ALL rows of T! Universal quantification over an empty set is vacuously TRUE."
+        }
+      },
+
+      // --- PILLAR 3: NORMALIZATION & FDs ---
+      {
+        id: "norm_root",
+        label: "3. Normalization",
+        pillar: "norm",
+        isPillar: true,
+        parent: "hub",
+        pos: [16, 8, 12],
+        summary: [
+          "Eliminates Insertion, Deletion, and Update anomalies caused by data redundancy.",
+          "Built entirely on Functional Dependencies (FDs): X → Y means same X implies same Y."
+        ],
+        formulas: "Hierarchy (Strictest to Weakest):\n4NF ⊂ BCNF ⊂ 3NF ⊂ 2NF ⊂ 1NF\nEvery binary relation (2 attributes) is ALWAYS in BCNF!",
+        trap: "Trivial FD (Y ⊆ X) always holds and never violates any normal form.",
+        quiz: {
+          q: "Is a relation with only 2 attributes R(A, B) always in BCNF?",
+          a: "Yes! Any non-trivial FD (A→B or B→A) makes the LHS a Super Key."
+        }
+      },
+      {
+        id: "fd_closure",
+        label: "Closure & Min Cover",
+        pillar: "norm",
+        parent: "norm_root",
+        pos: [27, 15, 16],
+        summary: [
+          "Armstrong's Axioms (Sound & Complete): Reflexivity (Y⊆X ⇒ X→Y), Augmentation (X→Y ⇒ XZ→YZ), Transitivity (X→Y, Y→Z ⇒ X→Z).",
+          "Candidate Key Shortcut: Classify attributes into L (only LHS), R (only RHS), M (both), N (neither). Every CK MUST contain (L ∪ N). Never include R unless needed.",
+          "Canonical (Minimal) Cover Steps: (1) Singleton RHS, (2) Remove extraneous LHS attributes, (3) Remove redundant FDs."
+        ],
+        formulas: "Equivalence of FD sets F and G:\nF ≡ G  iff  F covers G (∀ X→Y ∈ G, Y ⊆ X⁺ under F)\n       AND  G covers F (∀ X→Y ∈ F, Y ⊆ X⁺ under G)",
+        trap: "Canonical cover is NOT unique! Depending on the order in which you remove redundant FDs, you can get different valid minimal covers.",
+        quiz: {
+          q: "Given R(A,B,C,D) with F = {A→B, B→C, C→A}, what are all the Candidate Keys?",
+          a: "D is neither on LHS nor RHS (must be in every CK). A, B, C form a cycle. So CKs are: {AD}, {BD}, {CD}."
+        }
+      },
+      {
+        id: "normal_forms",
+        label: "1NF, 2NF, 3NF, BCNF",
+        pillar: "norm",
+        parent: "norm_root",
+        pos: [29, 7, 19],
+        summary: [
+          "Prime Attribute: Part of ANY Candidate Key. Non-Prime: Not part of any CK.",
+          "1NF: Atomic (indivisible) attribute values; no multivalued/nested attributes.",
+          "2NF: No Partial Dependency (Proper subset of CK → Non-Prime is forbidden).",
+          "3NF: For every non-trivial X → Y, either X is a Super Key OR Y is a Prime attribute.",
+          "BCNF: For every non-trivial X → Y, X MUST be a Super Key.",
+          "4NF: BCNF + No non-trivial Multivalued Dependencies (X ↠ Y) unless X is a SK."
+        ],
+        formulas: "Quick Check Shortcuts:\n• If all CKs are single-attribute → ALWAYS in 2NF.\n• If ALL attributes are Prime → ALWAYS in 3NF.\n• BCNF violation: Prime → Prime (where LHS is not SK) OR Non-Prime → Prime.",
+        trap: "A relation in 3NF can STILL have redundancy if a non-superkey determines a Prime attribute (e.g., AB→C, C→B). That's what BCNF fixes!",
+        quiz: {
+          q: "R(A,B,C) has F = {AB→C, C→B}. What is the highest normal form?",
+          a: "3NF (not BCNF). CKs are {AB} and {AC}, so all attributes are Prime → 3NF holds. C→B violates BCNF since C is not a SK."
+        }
+      },
+      {
+        id: "decomp",
+        label: "Lossless & DP Split",
+        pillar: "norm",
+        parent: "norm_root",
+        pos: [24, 0, 21],
+        summary: [
+          "Lossless Join (Binary R → R1, R2): (R1 ∩ R2) → R1  OR  (R1 ∩ R2) → R2 must hold in F⁺.",
+          "k-way Lossless Join: Use the Chase Algorithm (tableaux method) — lossless iff a row becomes all 'a's.",
+          "Dependency Preserving (DP): (F1 ∪ F2 ∪ ... ∪ Fk)⁺ = F⁺ (no need to join tables to check FDs)."
+        ],
+        formulas: "Guarantees:\n• 3NF Synthesis Algorithm → ALWAYS Lossless + ALWAYS DP\n• BCNF Decomposition      → ALWAYS Lossless, MAY LOSE DP",
+        trap: "When checking Dependency Preservation, don't just check if every FD in F appears verbatim in F1 or F2 — check if it can be DERIVED from (F1 ∪ F2)⁺!",
+        quiz: {
+          q: "If R1 ∩ R2 = ∅ (disjoint attributes), can the decomposition ever be lossless?",
+          a: "Only if one of the relations has at most 1 tuple; in general for arbitrary instances, NO (results in spurious tuples via Cartesian product)."
+        }
+      },
+
+      // --- PILLAR 4: TRANSACTIONS & CONCURRENCY ---
+      {
+        id: "txn_root",
+        label: "4. Transactions",
+        pillar: "txn",
+        isPillar: true,
+        parent: "hub",
+        pos: [16, -8, -10],
+        summary: [
+          "ACID: Atomicity (Recovery Mgr), Consistency (App/DBMS), Isolation (Concurrency Control Mgr), Durability (Recovery Mgr).",
+          "States: Active → Partially Committed → Committed (or Active/Partially Committed → Failed → Aborted)."
+        ],
+        formulas: "Total Schedules for n transactions with k_i ops:\n(k1 + k2 + ... + kn)! / (k1! · k2! · ... · kn!)\nTotal Serial Schedules = n!",
+        trap: "A transaction enters 'Partially Committed' after its last statement executes, BEFORE buffers are flushed to disk.",
+        quiz: {
+          q: "Which DBMS component is responsible for enforcing Isolation, and which enforces Atomicity & Durability?",
+          a: "Concurrency Control Manager → Isolation. Recovery Manager → Atomicity & Durability."
+        }
+      },
+      {
+        id: "serializability",
+        label: "Conflict & View Ser.",
+        pillar: "txn",
+        parent: "txn_root",
+        pos: [27, -3, -15],
+        summary: [
+          "Conflicting Ops: Different transactions, same data item, at least one is WRITE (RW, WR, WW).",
+          "Conflict Serializable (CS): Precedence Graph (edge Ti → Tj if Ti conflicts before Tj) has NO cycle.",
+          "View Serializable (VS): Same (1) Initial Read, (2) Updated Read (WR), and (3) Final Write as some serial schedule.",
+          "Blind Write: Writing a data item without reading it first. Necessary (not sufficient) for a schedule to be VS but NOT CS."
+        ],
+        formulas: "Hierarchy:\nSerial ⊂ Conflict Serializable ⊂ View Serializable\n\nNumber of equivalent serial orders =\nNumber of Topological Sorts of Precedence Graph",
+        trap: "If a schedule has a cycle in its precedence graph AND has NO blind writes, it is immediately NOT View Serializable either!",
+        quiz: {
+          q: "Testing Conflict Serializability takes polynomial time, while testing View Serializability is what complexity?",
+          a: "NP-Complete."
+        }
+      },
+      {
+        id: "recoverability",
+        label: "Recoverability Levels",
+        pillar: "txn",
+        parent: "txn_root",
+        pos: [28, -11, -12],
+        summary: [
+          "Dirty Read (WR): Tj reads a value written by uncommitted Ti.",
+          "Recoverable: If Tj reads from Ti, Ti must commit BEFORE Tj commits.",
+          "Cascadeless (ACA): No Dirty Reads allowed (Tj can read from Ti ONLY after Ti commits).",
+          "Strict: Neither Read NOR Write on X by Tj until Ti (which wrote X) commits or aborts."
+        ],
+        formulas: "Hierarchy (Strictest to Weakest):\nStrict ⊂ Cascadeless (ACA) ⊂ Recoverable\n\nNote: Serializability and Recoverability are ORTHOGONAL!\n(A schedule can be CS but Non-Recoverable, or Strict but Non-CS.)",
+        trap: "Strict schedules prevent BOTH Dirty Reads (WR) and Dirty Writes (WW), making undo-recovery trivial by just restoring before-images.",
+        quiz: {
+          q: "Schedule: W1(A), W2(A), C2, C1. Is it Cascadeless? Is it Strict?",
+          a: "Cascadeless? YES (no dirty read occurred). Strict? NO (T2 overwrote uncommitted write of T1)."
+        }
+      },
+      {
+        id: "locking_2pl",
+        label: "2PL & Deadlocks",
+        pillar: "txn",
+        parent: "txn_root",
+        pos: [22, -18, -16],
+        summary: [
+          "Basic 2PL: Growing Phase (acquire locks, no release) → Shrinking Phase (release locks, no acquire). Guarantees CS, allows Deadlocks & Cascading Rollbacks.",
+          "Conservative 2PL: Acquire ALL locks before starting → Deadlock-FREE!",
+          "Strict 2PL: Hold all Exclusive (X) locks till commit/abort → Strict + CS (still allows deadlocks).",
+          "Rigorous 2PL: Hold ALL (S & X) locks till commit/abort → Strict + CS + Commit order = Serial order.",
+          "Deadlock Prevention (Older = smaller TS): Wait-Die (older waits, younger dies — non-preemptive); Wound-Wait (older wounds younger, younger waits — preemptive)."
+        ],
+        formulas: "2PL Properties Matrix:\n• Basic 2PL:        CS ✓ | Deadlock-Free ✗ | Strict ✗\n• Conservative 2PL: CS ✓ | Deadlock-Free ✓ | Strict ✗\n• Strict 2PL:       CS ✓ | Deadlock-Free ✗ | Strict ✓\n• Graph/Tree Prot.: CS ✓ | Deadlock-Free ✓ | Strict ✗",
+        trap: "Wait-Die vs Wound-Wait memory trick: 'Wait-Die' = Older WAITS, Younger DIES. 'Wound-Wait' = Older WOUNDS (kills younger), Younger WAITS. Both prevent deadlock & starvation!",
+        quiz: {
+          q: "In Basic 2PL, what determines the equivalent serial order of transactions?",
+          a: "The order of their Lock Points (the moment each transaction acquires its final lock)."
+        }
+      },
+      {
+        id: "ts_isolation",
+        label: "Timestamp & Isolation",
+        pillar: "txn",
+        parent: "txn_root",
+        pos: [13, -19, -19],
+        summary: [
+          "Basic Timestamp Ordering (BTO): Each Ti gets TS(Ti). Checks R-TS(X) and W-TS(X). Guarantees CS & Deadlock-Free, but suffers from Starvation & Cascading Rollbacks.",
+          "Thomas Write Rule: If Ti writes X and TS(Ti) < W-TS(X) (and TS(Ti) ≥ R-TS(X)), simply IGNORE the obsolete write instead of aborting! Allows View Serializable schedules that aren't CS.",
+          "SQL Isolation Levels: Read Uncommitted (all anomalies) → Read Committed (no Dirty Read) → Repeatable Read (no Non-Repeatable Read) → Serializable (no Phantoms)."
+        ],
+        formulas: "BTO Abort Rules for Ti:\n• Read(X):  abort if TS(Ti) < W-TS(X)\n• Write(X): abort if TS(Ti) < R-TS(X) OR TS(Ti) < W-TS(X)",
+        trap: "Basic Timestamp Ordering is Deadlock-FREE because transactions never wait — they immediately abort and restart with a newer timestamp!",
+        quiz: {
+          q: "Which anomaly can still occur under SQL's 'Repeatable Read' isolation level (standard SQL-92)?",
+          a: "Phantom Read (new rows inserted by another committed transaction matching a range predicate)."
+        }
+      },
+
+      // --- PILLAR 5: INDEXING & B/B+ TREES ---
+      {
+        id: "idx_root",
+        label: "5. Indexing & B+Tree",
+        pillar: "indexing",
+        isPillar: true,
+        parent: "hub",
+        pos: [-16, -8, -10],
+        summary: [
+          "Disk I/O dominates DBMS cost. Indexing minimizes block accesses from O(b) linear scan to O(log_p b).",
+          "Covers Blocking Factor, Single/Multilevel Indexes, B-Trees, and B+ Trees."
+        ],
+        formulas: "Blocking Factor (Unspanned): bfr = ⌊ Block_Size / Record_Size ⌋\nData Blocks: b = ⌈ Total_Records / bfr ⌉\nBinary Search on Ordered File: ⌈ log2(b) ⌉ block accesses",
+        trap: "Always use FLOOR (⌊ ⌋) for blocking factor / tree order (you can't fit a partial record/key in a block unless spanned) and CEIL (⌈ ⌉) for number of blocks!",
+        quiz: {
+          q: "Block size = 1024 B, Record size = 100 B, Unspanned, 1000 records. How many blocks are needed?",
+          a: "bfr = ⌊1024/100⌋ = 10 records/block. Blocks = ⌈1000/10⌉ = 100 blocks."
+        }
+      },
+      {
+        id: "idx_types",
+        label: "Primary/Cluster/Sec",
+        pillar: "indexing",
+        parent: "idx_root",
+        pos: [-27, -2, -14],
+        summary: [
+          "Primary Index: Built on ORDERED KEY field. Sparse (1 index entry per DATA BLOCK, anchor record).",
+          "Clustering Index: Built on ORDERED NON-KEY field. Sparse (1 index entry per DISTINCT FIELD VALUE).",
+          "Secondary Index: Built on UNORDERED (key or non-key) field. Dense (1 index entry per RECORD).",
+          "Dense Index = 1 entry per record; Sparse Index = 1 entry per block (requires data file to be sorted on index key)."
+        ],
+        formulas: "Index Entries:\n• Primary:    = Number of Data Blocks (b)\n• Clustering: = Number of Distinct Values\n• Secondary:  = Number of Records (r)\n\nSearch Cost (Single-Level Index): ⌈ log2(b_index) ⌉ + 1",
+        trap: "Don't forget the '+ 1' at the end of single-level index search cost! After binary searching the index blocks, you need 1 final I/O to fetch the actual data block.",
+        quiz: {
+          q: "Can a table have more than one Primary or Clustering index?",
+          a: "No! Both require the physical data file to be sorted on that field, so a table can have at most ONE primary or clustering index, but multiple secondary indexes."
+        }
+      },
+      {
+        id: "btree",
+        label: "B-Tree Structure",
+        pillar: "indexing",
+        parent: "idx_root",
+        pos: [-28, -11, -13],
+        summary: [
+          "Balanced M-way search tree where EVERY node (internal + leaf) stores BOTH keys AND record pointers.",
+          "Order p = maximum number of block pointers (children) in a node.",
+          "Root: 2 to p children (1 to p-1 keys). Non-root: ⌈p/2⌉ to p children (⌈p/2⌉ - 1 to p-1 keys)."
+        ],
+        formulas: "B-Tree Order Formula:\np · P_block + (p - 1) · (K + P_record) ≤ B\n\nWhere:\n• B = Block size, K = Key size\n• P_block = Block pointer, P_record = Record pointer",
+        trap: "GATE sometimes defines 'order' as max keys instead of max children — ALWAYS read the question's exact definition of order!",
+        quiz: {
+          q: "In a B-Tree of order p = 5, what is the minimum number of keys in a non-root node?",
+          a: "⌈5/2⌉ - 1 = 3 - 1 = 2 keys."
+        }
+      },
+      {
+        id: "bplustree",
+        label: "B+ Tree Structure",
+        pillar: "indexing",
+        parent: "idx_root",
+        pos: [-22, -18, -16],
+        summary: [
+          "Internal nodes store ONLY keys and block pointers (NO record pointers) → higher branching factor (order p) → shallower tree → fewer disk I/Os!",
+          "ALL data/record pointers live exclusively at the LEAF level.",
+          "Leaf nodes are linked in a doubly/singly linked list → blazing fast Range Queries & sequential scans."
+        ],
+        formulas: "B+ Tree Internal Node Order (p):\np · P_block + (p - 1) · K ≤ B\n\nB+ Tree Leaf Node Order (p_leaf):\np_leaf · (K + P_record) + P_block ≤ B\n\nMin Keys: Internal = ⌈p/2⌉ - 1 | Leaf = ⌈p_leaf / 2⌉",
+        trap: "In a B+ Tree, every search MUST go all the way to the leaf level (even if the key is found in an internal node), because record pointers exist ONLY in leaves!",
+        quiz: {
+          q: "Why does a B+ Tree have a higher order than a B-Tree for the same block size B?",
+          a: "Because internal nodes in a B+ Tree omit record pointers (P_record), allowing more keys and child block pointers to fit in a single disk block."
+        }
+      },
+      {
+        id: "tree_height",
+        label: "Tree Height & Keys",
+        pillar: "indexing",
+        parent: "idx_root",
+        pos: [-13, -19, -19],
+        summary: [
+          "Max Height occurs when every node has the MINIMUM allowed children (root = 2, others = d = ⌈p/2⌉).",
+          "Min Height occurs when every node is COMPLETELY FULL (p children per node).",
+          "Insertion: Split node on overflow, push middle key up (B-Tree) or copy middle key up (B+ Tree leaf split)."
+        ],
+        formulas: "For B+ Tree of height h (root at level 0), min fanout d = ⌈p/2⌉:\n• Min leaves at level h = 2 · d^(h - 1)\n• Max leaves at level h = p^h\n• Min keys in B-Tree of height h = 2 · d^h - 1",
+        trap: "Check whether the question counts root as Level 0 or Level 1! Level 0 root means height h has (h + 1) levels = (h + 1) disk accesses to reach a leaf.",
+        quiz: {
+          q: "When a B+ Tree LEAF node splits, is the middle key pushed up (removed from leaf) or copied up (retained in leaf)?",
+          a: "COPIED up! All keys must remain in the leaf level. (When an INTERNAL node splits, the middle key is pushed up, just like a B-Tree.)"
+        }
+      },
+
+      // --- PILLAR 6: CRASH RECOVERY & STORAGE ---
+      {
+        id: "rec_root",
+        label: "6. Recovery & Logs",
+        pillar: "recovery",
+        isPillar: true,
+        parent: "hub",
+        pos: [0, -14, 14],
+        summary: [
+          "Ensures Atomicity (undo uncommitted changes) and Durability (redo committed changes) after power loss or crash.",
+          "Uses Stable Storage (Write-Ahead Logging — WAL): Log record MUST hit disk BEFORE the corresponding data page is flushed."
+        ],
+        formulas: "Log Record Format:\n<Ti, START> | <Ti, X, Old_Val, New_Val> | <Ti, COMMIT> | <Ti, ABORT>",
+        trap: "Recovery is idempotent: running REDO or UNDO multiple times after repeated crashes produces the exact same database state.",
+        quiz: {
+          q: "What is the Write-Ahead Logging (WAL) rule?",
+          a: "Before a modified data block is written to disk, all log records pertaining to that modification (especially undo info) must be flushed to stable log storage."
+        }
+      },
+      {
+        id: "deferred_imm",
+        label: "Deferred vs Immediate",
+        pillar: "recovery",
+        parent: "rec_root",
+        pos: [-8, -23, 20],
+        summary: [
+          "Deferred Update (NO-UNDO / REDO): DB on disk is updated ONLY AFTER transaction commits. Uncommitted txns never touched disk → no UNDO needed.",
+          "Immediate Update (UNDO / REDO): DB on disk can be updated BEFORE commit. Needs UNDO for uncommitted txns and REDO for committed txns.",
+          "Steal / No-Force (ARIES): Steal = uncommitted pages can be flushed (needs UNDO). No-Force = committed pages needn't flush immediately (needs REDO)."
+        ],
+        formulas: "Buffer Policies:\n• No-Steal + Force    → NO-UNDO, NO-REDO\n• No-Steal + No-Force → NO-UNDO, REDO (Deferred)\n• Steal    + Force    → UNDO, NO-REDO\n• Steal    + No-Force → UNDO, REDO (Immediate / ARIES)",
+        trap: "In Immediate Update recovery: UNDO is performed BACKWARDS (latest to oldest log entry) and REDO is performed FORWARDS (oldest to latest)!",
+        quiz: {
+          q: "Which buffer policy combination requires BOTH Undo and Redo during crash recovery?",
+          a: "Steal + No-Force (gives best runtime performance, used by almost all modern DBMSs like PostgreSQL/InnoDB)."
+        }
+      },
+      {
+        id: "checkpoint",
+        label: "Checkpoints & ARIES",
+        pillar: "recovery",
+        parent: "rec_root",
+        pos: [8, -23, 20],
+        summary: [
+          "Checkpointing periodically flushes dirty buffers + log to disk and writes <CHECKPOINT L> (L = active txns).",
+          "After crash: Txns committed BEFORE checkpoint need NO Redo. Txns active at or started after checkpoint → REDO if committed, UNDO if uncommitted.",
+          "ARIES 3 Phases: (1) Analysis (find dirty pages & active txns), (2) Redo (repeat history forward), (3) Undo (rollback losers backward using CLRs)."
+        ],
+        formulas: "Crash Recovery Scan:\n1. Scan backward to last <CHECKPOINT L>\n2. REDO list = txns in L or after with <COMMIT>\n3. UNDO list = txns in L or after without <COMMIT>",
+        trap: "A transaction that started BEFORE the checkpoint and did NOT commit before the crash still needs UNDO all the way back to its <START> (before the checkpoint)!",
+        quiz: {
+          q: "If T1 committed before the last checkpoint, T2 started before & committed after, and T3 started after & didn't commit — what actions are taken on crash?",
+          a: "T1: Nothing. T2: REDO. T3: UNDO."
+        }
+      }
+    ];
+
+    // Cross-links between concepts for richer revision connections
+    const CROSS_LINKS = [
+      ["keys", "fd_closure"],
+      ["er_mapping", "normal_forms"],
+      ["ra_ops", "sql_core"],
+      ["serializability", "locking_2pl"],
+      ["recoverability", "deferred_imm"],
+      ["idx_types", "bplustree"]
+    ];
+
+    // =========================================================================
+    // 2. THREE.JS SCENE SETUP
+    // =========================================================================
+    const container = document.getElementById("canvas-container");
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x05070e, 0.0085);
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 400);
+    camera.position.set(0, 18, 62);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.25;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxDistance = 130;
+    controls.minDistance = 10;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.45;
+
+    // Lighting
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const pointLight1 = new THREE.PointLight(0x38bdf8, 2.2, 160);
+    pointLight1.position.set(25, 35, 35);
+    scene.add(pointLight1);
+
+    const pointLight2 = new THREE.PointLight(0xa78bfa, 1.8, 160);
+    pointLight2.position.set(-30, -25, -25);
+    scene.add(pointLight2);
+
+    // Subtle Starfield Background
+    const starGeo = new THREE.BufferGeometry();
+    const starCount = 1400;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount * 3; i++) {
+      starPos[i] = (Math.random() - 0.5) * 260;
+    }
+    starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0x94a3b8,
+      size: 0.42,
+      transparent: true,
+      opacity: 0.45
+    });
+    scene.add(new THREE.Points(starGeo, starMat));
+
+    // Subtle Orbital Rings around Hub
+    function addOrbitalRing(radius, rotX, rotY, opacity) {
+      const geo = new THREE.RingGeometry(radius - 0.06, radius + 0.06, 96);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity
+      });
+      const ring = new THREE.Mesh(geo, mat);
+      ring.rotation.x = rotX;
+      ring.rotation.y = rotY;
+      scene.add(ring);
+      return ring;
+    }
+    const ring1 = addOrbitalRing(22, Math.PI / 2.2, 0.2, 0.1);
+    const ring2 = addOrbitalRing(34, Math.PI / 1.8, -0.35, 0.06);
+
+    // =========================================================================
+    // 3. BUILD 3D NODES, LABELS & ANIMATED FLOW TUBES
+    // =========================================================================
+    const nodeMap = new Map();
+    const clickableMeshes = [];
+    const flowParticles = [];
+    const revisedSet = new Set(JSON.parse(localStorage.getItem("gate_dbms_revised") || "[]"));
+
+    function createLabelSprite(text, colorStr, isMajor) {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      const fontSize = isMajor ? 34 : 26;
+      ctx.font = `600 ${fontSize}px Inter, sans-serif`;
+      const textWidth = ctx.measureText(text).width;
+      const padX = 28, padY = 16;
+      canvas.width = Math.ceil(textWidth + padX * 2);
+      canvas.height = fontSize + padY * 2;
+
+      // Pill background
+      const r = canvas.height / 2;
+      ctx.fillStyle = "rgba(8, 12, 22, 0.82)";
+      ctx.strokeStyle = colorStr;
+      ctx.lineWidth = isMajor ? 3 : 2;
+      ctx.beginPath();
+      ctx.moveTo(r, 2);
+      ctx.lineTo(canvas.width - r, 2);
+      ctx.quadraticCurveTo(canvas.width - 2, 2, canvas.width - 2, r);
+      ctx.quadraticCurveTo(canvas.width - 2, canvas.height - 2, canvas.width - r, canvas.height - 2);
+      ctx.lineTo(r, canvas.height - 2);
+      ctx.quadraticCurveTo(2, canvas.height - 2, 2, r);
+      ctx.quadraticCurveTo(2, 2, r, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = `600 ${fontSize}px Inter, sans-serif`;
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.minFilter = THREE.LinearFilter;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(mat);
+      const scaleFactor = isMajor ? 0.025 : 0.021;
+      sprite.scale.set(canvas.width * scaleFactor, canvas.height * scaleFactor, 1);
+      sprite.renderOrder = 10;
+      return sprite;
+    }
+
+    // Create Nodes
+    NODES_DATA.forEach((data, idx) => {
+      const pillarInfo = PILLARS[data.pillar];
+      const group = new THREE.Group();
+      group.position.set(...data.pos);
+
+      let geo;
+      if (data.isHub) {
+        geo = new THREE.IcosahedronGeometry(2.6, 1);
+      } else if (data.isPillar) {
+        geo = new THREE.OctahedronGeometry(1.75, 1);
+      } else {
+        geo = new THREE.SphereGeometry(1.1, 24, 24);
+      }
+
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: pillarInfo.hex,
+        emissive: pillarInfo.hex,
+        emissiveIntensity: data.isHub ? 0.55 : (data.isPillar ? 0.42 : 0.3),
+        roughness: 0.18,
+        metalness: 0.25,
+        clearcoat: 1.0,
+        transparent: true,
+        opacity: 0.92
+      });
+
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.userData = { nodeId: data.id };
+      group.add(mesh);
+      clickableMeshes.push(mesh);
+
+      // Outer wireframe aura for hub & pillars
+      if (data.isHub || data.isPillar) {
+        const auraGeo = data.isHub ? new THREE.IcosahedronGeometry(3.35, 1) : new THREE.OctahedronGeometry(2.3, 0);
+        const auraMat = new THREE.MeshBasicMaterial({
+          color: pillarInfo.hex,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.25
+        });
+        const aura = new THREE.Mesh(auraGeo, auraMat);
+        group.add(aura);
+        mesh.userData.aura = aura;
+      }
+
+      // Checkmark ring for revised status
+      const revRingGeo = new THREE.RingGeometry(data.isHub ? 3.5 : (data.isPillar ? 2.4 : 1.55), data.isHub ? 3.7 : (data.isPillar ? 2.55 : 1.7), 32);
+      const revRingMat = new THREE.MeshBasicMaterial({
+        color: 0x34d399,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: revisedSet.has(data.id) ? 0.85 : 0
+      });
+      const revRing = new THREE.Mesh(revRingGeo, revRingMat);
+      group.add(revRing);
+
+      // Floating Label
+      const label = createLabelSprite(data.label, pillarInfo.color, data.isHub || data.isPillar);
+      label.position.set(0, data.isHub ? 4.1 : (data.isPillar ? 3.0 : 2.15), 0);
+      group.add(label);
+
+      scene.add(group);
+      nodeMap.set(data.id, {
+        data,
+        index: idx,
+        group,
+        mesh,
+        revRing,
+        baseY: data.pos[1],
+        phase: Math.random() * Math.PI * 2
+      });
+    });
+
+    // Helper: Create curved 3D flow connection + animated light pulse
+    function createConnection(fromId, toId, isCrossLink = false) {
+      const from = nodeMap.get(fromId);
+      const to = nodeMap.get(toId);
+      if (!from || !to) return;
+
+      const p1 = new THREE.Vector3(...from.data.pos);
+      const p2 = new THREE.Vector3(...to.data.pos);
+      const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+      // Add graceful 3D arc
+      mid.y += isCrossLink ? -3.5 : 2.2;
+
+      const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
+      const colorHex = isCrossLink ? 0x64748b : PILLARS[to.data.pillar].hex;
+
+      const tubeGeo = new THREE.TubeGeometry(curve, 28, isCrossLink ? 0.055 : 0.11, 8, false);
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: isCrossLink ? 0.22 : 0.42
+      });
+      scene.add(new THREE.Mesh(tubeGeo, tubeMat));
+
+      // Animated data-flow particle(s)
+      const count = isCrossLink ? 1 : 2;
+      for (let i = 0; i < count; i++) {
+        const pGeo = new THREE.SphereGeometry(isCrossLink ? 0.16 : 0.24, 10, 10);
+        const pMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const particle = new THREE.Mesh(pGeo, pMat);
+        scene.add(particle);
+        flowParticles.push({
+          mesh: particle,
+          curve,
+          t: i / count + Math.random() * 0.2,
+          speed: isCrossLink ? 0.0022 : 0.0038 + Math.random() * 0.0018
+        });
+      }
+    }
+
+    // Connect hierarchy & cross-links
+    NODES_DATA.forEach(d => {
+      if (d.parent) createConnection(d.parent, d.id, false);
+    });
+    CROSS_LINKS.forEach(([a, b]) => createConnection(a, b, true));
+
+    // =========================================================================
+    // 4. CAMERA TRANSITIONS & INTERACTION
+    // =========================================================================
+    let camTargetPos = null;
+    let lookTargetPos = null;
+    let activeNodeId = null;
+
+    function focusOnNode(nodeId, openPanel = true) {
+      const entry = nodeMap.get(nodeId);
+      if (!entry) return;
+      activeNodeId = nodeId;
+
+      const p = new THREE.Vector3(...entry.data.pos);
+      const dir = p.length() > 0.1 ? p.clone().normalize() : new THREE.Vector3(0, 0.3, 1).normalize();
+      const dist = entry.data.isHub ? 32 : (entry.data.isPillar ? 22 : 16);
+
+      // Offset slightly so node sits comfortably left of the open drawer
+      const offset = dir.multiplyScalar(dist);
+      offset.y += 4;
+      camTargetPos = p.clone().add(offset);
+      lookTargetPos = p.clone();
+
+      controls.autoRotate = false;
+      document.getElementById("rotateBtn").classList.remove("active");
+
+      if (openPanel) renderDrawer(entry.data);
+      updateDockHighlight(entry.data.pillar);
+    }
+
+    function resetCamera() {
+      camTargetPos = new THREE.Vector3(0, 18, 62);
+      lookTargetPos = new THREE.Vector3(0, 0, 0);
+      controls.autoRotate = true;
+      document.getElementById("rotateBtn").classList.add("active");
+      updateDockHighlight("all");
+    }
+
+    // Raycasting for 3D clicks & hover cursor
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      camTargetPos = null; // allow manual drag immediately
+    });
+
+    renderer.domElement.addEventListener("pointermove", (e) => {
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes);
+      renderer.domElement.style.cursor = hits.length > 0 ? "pointer" : "grab";
+    });
+
+    renderer.domElement.addEventListener("pointerup", (e) => {
+      const dx = Math.abs(e.clientX - pointerDownPos.x);
+      const dy = Math.abs(e.clientY - pointerDownPos.y);
+      if (dx > 5 || dy > 5) return; // was a drag, not a click
+
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes);
+      if (hits.length > 0) {
+        const nodeId = hits[0].object.userData.nodeId;
+        focusOnNode(nodeId, true);
+      }
+    });
+
+    // =========================================================================
+    // 5. UI: DRAWER, PILLAR DOCK, SEARCH, TOUR & PROGRESS
+    // =========================================================================
+    const drawer = document.getElementById("drawer");
+    const drawerTag = document.getElementById("drawerTag");
+    const drawerTitle = document.getElementById("drawerTitle");
+    const drawerBody = document.getElementById("drawerBody");
+    const markRevisedBtn = document.getElementById("markRevisedBtn");
+
+    function renderDrawer(data) {
+      const p = PILLARS[data.pillar];
+      drawerTag.textContent = p.name;
+      drawerTag.style.background = `${p.color}22`;
+      drawerTag.style.color = p.color;
+      drawerTag.style.border = `1px solid ${p.color}55`;
+      drawerTitle.textContent = data.label;
+
+      drawerBody.innerHTML = `
+        <div>
+          <div class="section-label">Key Concepts</div>
+          <ul class="bullet-list">
+            ${data.summary.map(item => `<li>${item}</li>`).join("")}
+          </ul>
+        </div>
+        <div>
+          <div class="section-label">GATE Formulas & Rules</div>
+          <div class="formula-box">${data.formulas}</div>
+        </div>
+        <div>
+          <div class="section-label">⚡ GATE PYQ Trap</div>
+          <div class="trap-box">${data.trap}</div>
+        </div>
+        <div>
+          <div class="section-label">Quick Self-Check</div>
+          <div class="quiz-box">
+            <div><strong>Q:</strong> ${data.quiz.q}</div>
+            <button class="btn" style="margin-top:9px; font-size:11.5px;" id="revealQuizBtn">Reveal Answer</button>
+            <div class="quiz-ans" id="quizAns"><strong>Ans:</strong> ${data.quiz.a}</div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("revealQuizBtn").onclick = function () {
+        document.getElementById("quizAns").classList.toggle("show");
+        this.textContent = document.getElementById("quizAns").classList.contains("show") ? "Hide Answer" : "Reveal Answer";
+      };
+
+      updateRevisedButton(data.id);
+      drawer.classList.add("open");
+    }
+
+    function updateRevisedButton(nodeId) {
+      const isDone = revisedSet.has(nodeId);
+      markRevisedBtn.classList.toggle("done", isDone);
+      markRevisedBtn.textContent = isDone ? "✓ Revised" : "✓ Mark Revised";
+    }
+
+    function updateProgressUI() {
+      const done = revisedSet.size;
+      const total = NODES_DATA.length;
+      document.getElementById("progressText").textContent = `${done}/${total}`;
+      document.getElementById("progressFill").style.width = `${(done / total) * 100}%`;
+    }
+
+    markRevisedBtn.onclick = () => {
+      if (!activeNodeId) return;
+      if (revisedSet.has(activeNodeId)) revisedSet.delete(activeNodeId);
+      else revisedSet.add(activeNodeId);
+
+      localStorage.setItem("gate_dbms_revised", JSON.stringify([...revisedSet]));
+      const entry = nodeMap.get(activeNodeId);
+      if (entry) entry.revRing.material.opacity = revisedSet.has(activeNodeId) ? 0.85 : 0;
+      updateRevisedButton(activeNodeId);
+      updateProgressUI();
+    };
+
+    document.getElementById("closeDrawer").onclick = () => drawer.classList.remove("open");
+
+    // Step Prev / Next (Tour Navigation)
+    function stepNode(delta) {
+      const currentIdx = activeNodeId ? nodeMap.get(activeNodeId).index : -1;
+      const nextIdx = (currentIdx + delta + NODES_DATA.length) % NODES_DATA.length;
+      focusOnNode(NODES_DATA[nextIdx].id, true);
+    }
+
+    document.getElementById("prevNodeBtn").onclick = () => stepNode(-1);
+    document.getElementById("nextNodeBtn").onclick = () => stepNode(1);
+    document.getElementById("tourBtn").onclick = () => stepNode(1);
+    document.getElementById("resetBtn").onclick = () => {
+      drawer.classList.remove("open");
+      resetCamera();
+    };
+
+    document.getElementById("rotateBtn").onclick = function () {
+      controls.autoRotate = !controls.autoRotate;
+      this.classList.toggle("active", controls.autoRotate);
+    };
+
+    // Keyboard shortcuts
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement === document.getElementById("searchInput")) return;
+      if (e.key === "ArrowRight") stepNode(1);
+      if (e.key === "ArrowLeft") stepNode(-1);
+      if (e.key === "Escape") drawer.classList.remove("open");
+    });
+
+    // Build Bottom Pillar Dock
+    const dock = document.getElementById("pillarDock");
+    const dockItems = [
+      { id: "all", label: "Overview", color: "#f8fafc", target: null },
+      { id: "er", label: "1. ER & Keys", color: PILLARS.er.color, target: "er_root" },
+      { id: "sql", label: "2. RA & SQL", color: PILLARS.sql.color, target: "sql_root" },
+      { id: "norm", label: "3. Normalization", color: PILLARS.norm.color, target: "norm_root" },
+      { id: "txn", label: "4. Transactions", color: PILLARS.txn.color, target: "txn_root" },
+      { id: "indexing", label: "5. B/B+ Trees", color: PILLARS.indexing.color, target: "idx_root" },
+      { id: "recovery", label: "6. Recovery", color: PILLARS.recovery.color, target: "rec_root" }
+    ];
+
+    dockItems.forEach(item => {
+      const btn = document.createElement("button");
+      btn.className = "pillar-chip" + (item.id === "all" ? " active" : "");
+      btn.dataset.pillar = item.id;
+      btn.innerHTML = `<span class="chip-dot" style="background:${item.color}; box-shadow:0 0 8px ${item.color};"></span>${item.label}`;
+      btn.onclick = () => {
+        if (!item.target) {
+          drawer.classList.remove("open");
+          resetCamera();
+        } else {
+          focusOnNode(item.target, true);
+        }
+      };
+      dock.appendChild(btn);
+    });
+
+    function updateDockHighlight(pillarId) {
+      document.querySelectorAll(".pillar-chip").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.pillar === pillarId);
+      });
+    }
+
+    // Live Search
+    const searchInput = document.getElementById("searchInput");
+    const searchResults = document.getElementById("searchResults");
+
+    searchInput.addEventListener("input", () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) { searchResults.style.display = "none"; return; }
+
+      const matches = NODES_DATA.filter(n =>
+        n.label.toLowerCase().includes(q) ||
+        n.summary.some(s => s.toLowerCase().includes(q)) ||
+        n.formulas.toLowerCase().includes(q)
+      );
+
+      if (matches.length === 0) {
+        searchResults.innerHTML = `<div class="search-item" style="color:var(--muted);">No topics found</div>`;
+      } else {
+        searchResults.innerHTML = matches.map(m => `
+          <div class="search-item" data-id="${m.id}">
+            <span>${m.label}</span>
+            <small style="color:${PILLARS[m.pillar].color}">${PILLARS[m.pillar].name}</small>
+          </div>
+        `).join("");
+        searchResults.querySelectorAll(".search-item").forEach(el => {
+          el.onclick = () => {
+            focusOnNode(el.dataset.id, true);
+            searchResults.style.display = "none";
+            searchInput.value = "";
+          };
+        });
+      }
+      searchResults.style.display = "block";
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".search-wrap")) searchResults.style.display = "none";
+    });
+
+    updateProgressUI();
+
+    // =========================================================================
+    // 6. ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      // Gentle floating & aura rotation
+      nodeMap.forEach((entry) => {
+        entry.group.position.y = entry.baseY + Math.sin(t * 1.1 + entry.phase) * 0.25;
+        if (entry.mesh.userData.aura) {
+          entry.mesh.userData.aura.rotation.y += 0.006;
+          entry.mesh.userData.aura.rotation.x += 0.003;
+        }
+        entry.revRing.lookAt(camera.position);
+      });
+
+      // Subtle ring drift
+      ring1.rotation.z = t * 0.04;
+      ring2.rotation.z = -t * 0.025;
+
+      // Move animated data-flow pulses along curved tubes
+      for (let i = 0; i < flowParticles.length; i++) {
+        const fp = flowParticles[i];
+        fp.t = (fp.t + fp.speed) % 1;
+        fp.mesh.position.copy(fp.curve.getPointAt(fp.t));
+      }
+
+      // Smooth camera flight
+      if (camTargetPos && lookTargetPos) {
+        camera.position.lerp(camTargetPos, 0.065);
+        controls.target.lerp(lookTargetPos, 0.075);
+        if (camera.position.distanceTo(camTargetPos) < 0.25) {
+          camTargetPos = null;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // Responsive Resize
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
