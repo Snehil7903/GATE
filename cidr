@@ -1,0 +1,81 @@
+To master CIDR, alignment, subnetting, and supernetting for GATE Computer Science, focus on bit-level prefix arithmetic and block boundaries rather than classful rules.
+
+1. Core Concepts & Rules
+
+
+CIDR (Classless Inter-Domain Routing)
+
+CIDR represents an IP block as A.B.C.D / n, where n is the number of network prefix bits (0 ≤ n ≤ 32).
+• Total IP addresses in block: \(2^{32-n}\)
+• Usable host IPs: \(2^{32 - n} - 2\) (excluding the all-zeros Network ID and all-ones Broadcast ID).
+• Subnet Mask: n consecutive 1s followed by 32 - n consecutive 0s.
+
+The Alignment Rule (Crucial for GATE)
+
+A CIDR block of size \(S = 2^k\) cannot start at an arbitrary IP address. Its starting address (Network ID) must be divisible by S.
+• In binary: The last 32 - n bits (host bits) of the starting IP must all be 0.
+• Octet shortcut: Find the interesting octet (where the prefix boundary falls). If b host bits remain in that octet, the block size in that octet is \(M = 2^b\). The decimal value of that octet in the Network ID must be a multiple of M, and all octets to its right must be 0.
+	• Example: For 192.168.10.70/26, 32 - 26 = 6 host bits. Block size M = 2⁶ = 64. Multiples of 64 are 0, 64, 128, 192. Since 70 falls between 64 and 128, the valid Network ID is 192.168.10.64.
+
+Subnetting vs. Supernetting
+
+
+Feature	Subnetting	Supernetting (Route Aggregation)
+Action	Divides one large block into smaller blocks.	Combines multiple contiguous blocks into one large block.
+Prefix Length (n)	Increases (n gets larger, e.g., /24 → /26).	Decreases (n gets smaller, e.g., /24 → /22).
+Host Bits (32 - n)	Decreases.	Increases.
+Constraint	Split size must be a power of 2.	Combined count must be a power of 2, contiguous, and properly aligned.
+
+Subnetting vs. SupernettingExport to Sheets
+
+2. Five Common GATE Question Patterns & How to Solve Them
+
+
+Pattern 1: Block Identification & Address Range
+
+• Problem Type: Given a random IP with a prefix (e.g., 144.16.192.27/29), find the Network ID, Broadcast ID, or total addresses.
+• How to Solve:
+	1. Calculate host bits: h = 32 - n.
+	2. Identify the interesting octet and find the octet block size \(M = 2^{h \bmod 8}\) (or \(2^{h}\) if h < 8).
+	3. Find the largest multiple of M ≤ the given octet value to get the First Address (Network ID) (set trailing octets to 0).
+	4. Add M - 1 to that octet (and set trailing octets to 255) to get the Last Address (Broadcast ID).
+
+	• Quick Check on 144.16.192.27/29: \(h = 3 \implies M = 2^3 = 8\). Largest multiple of 8 ≤ 27 is 24. Range: 144.16.192.24 to 144.16.192.31.
+
+Pattern 2: Route Aggregation / Supernetting
+
+• Problem Type: Given 2 to 4 networks (e.g., 200.1.0.0/24 through 200.1.3.0/24), find the single aggregated CIDR route.
+• How to Solve:
+	1. Write the differing octets of all given networks in 8-bit binary.
+	2. Count how many bits from the left are identical across all networks. That count is your new prefix /n.
+	3. Keep the common prefix bits as-is, set all remaining bits to 0, and convert back to decimal.
+	4. GATE Trap Check: Verify that the total number of IPs in the resulting /n block equals the sum of IPs in the original networks (and that no extra unowned ranges are swallowed unless the question asks for a covering route).
+
+Pattern 3: VLSM (Variable Length Subnet Masking) & ISP Allocation
+
+• Problem Type: An ISP owns a block (e.g., /16) and needs to allocate subnets to organizations requiring different numbers of hosts (e.g., 500 hosts, 120 hosts, 60 hosts).
+• How to Solve:
+	1. Always allocate largest requirement first to prevent alignment fragmentation.
+	2. For each requirement of H hosts, find the smallest k such that \(2^k - 2 \ge H\) (or \(2^k \ge H\) if the problem says "addresses" instead of "usable hosts").
+	3. Set the subnet prefix to 32 - k.
+	4. Assign the first available aligned block of size \(2^{k}\), and track the next free IP immediately after the broadcast address.
+	5. Subtract all allocated IP counts from the parent block's total IPs (\(2^{32-n_{\text{parent}}}\)) to find remaining unallocated addresses.
+
+Pattern 4: Longest Prefix Match (LPM) in Routing Tables
+
+• Problem Type: Given a routing table with overlapping CIDR entries and an incoming destination IP, determine which interface forwards the packet.
+• How to Solve:
+	1. Convert the destination IP and each routing table entry's network address to binary (only the differing octets need conversion).
+	2. Check which entries match the destination IP for their entire prefix length n.
+	3. Among all matching entries, select the one with the largest n (most specific mask). If none match, pick the default route (0.0.0.0/0).
+
+Pattern 5: Validating Subnet Masks & Arbitrary Ranges
+
+• Problem Type: An MSQ/MCQ asks whether a specific IP range (e.g., 10.12.2.0 to 10.12.5.255) or a non-contiguous mask (e.g., 255.255.253.0) forms a valid single CIDR block.
+• How to Solve:
+	1. Mask Check: Convert the mask to binary. A valid CIDR mask must have all 1s on the left and all 0s on the right with zero alternation (253 = 11111101, which has a 0 between 1s \(\implies \) invalid).
+	2. Range Check:
+		• Calculate total IPs in the range: (Last IP - First IP) + 1.
+		• Check if this count is an exact power of 2 (\(2^{k}\)). If not, it cannot be a single CIDR block.
+		• Check alignment: Verify that the First IP is divisible by \(2^{k}\) (its last k bits are 0). For 10.12.2.0 to 10.12.5.255, total IPs = 4 × 256 = 1024 = 2¹⁰, which is a power of 2, but 2 in the 3rd octet is not divisible by 4 (2¹⁰⁻⁸), so it fails alignment and is invalid.
+Would you like to practice worked GATE PYQs on one of these specific patterns (such as VLSM allocation or supernetting traps), or go through bit-level shortcuts for fast mental math?
