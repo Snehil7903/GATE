@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GATE CS Operating Systems — Interactive 3D Revision Flowchart</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #05070e;
+      --glass: rgba(13, 18, 30, 0.72);
+      --glass-strong: rgba(10, 14, 24, 0.88);
+      --border: rgba(255, 255, 255, 0.1);
+      --border-bright: rgba(255, 255, 255, 0.22);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #0c1428 0%, #05070e 75%);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* Top HUD */
+    .top-bar {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .brand, .controls-group {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .brand-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 14px #38bdf8;
+      animation: pulse 2.2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+
+    .brand h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .brand span {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-input {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12.5px;
+      padding: 7px 12px;
+      border-radius: 9px;
+      width: 220px;
+      outline: none;
+      transition: all 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+      background: rgba(255, 255, 255, 0.1);
+      width: 260px;
+    }
+
+    .search-results {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      background: var(--glass-strong);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--border-bright);
+      border-radius: 12px;
+      max-height: 280px;
+      overflow-y: auto;
+      display: none;
+      z-index: 30;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .search-item {
+      padding: 9px 12px;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      transition: background 0.15s;
+    }
+
+    .search-item:hover { background: rgba(255, 255, 255, 0.09); }
+    .search-item small { color: var(--muted); font-size: 10.5px; }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: var(--border-bright);
+    }
+
+    .btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.6);
+      color: #e0f2fe;
+    }
+
+    .progress-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      padding-left: 6px;
+      border-left: 1px solid var(--border);
+    }
+
+    .progress-bar-bg {
+      width: 68px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #34d399);
+      transition: width 0.35s ease;
+    }
+
+    /* Bottom Pillar Dock */
+    .bottom-dock {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      max-width: calc(100vw - 32px);
+      overflow-x: auto;
+    }
+
+    .pillar-chip {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #cbd5e1;
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .pillar-chip:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    .pillar-chip.active {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: var(--border-bright);
+      color: #fff;
+    }
+
+    .chip-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Right Revision Drawer */
+    .drawer {
+      position: fixed;
+      top: 76px;
+      right: 16px;
+      bottom: 84px;
+      width: 430px;
+      max-width: calc(100vw - 32px);
+      z-index: 15;
+      background: var(--glass-strong);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--border-bright);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(calc(100% + 28px));
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      user-select: text;
+    }
+
+    .drawer.open { transform: translateX(0); }
+
+    .drawer-header {
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .drawer-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 3px 9px;
+      border-radius: 99px;
+      margin-bottom: 6px;
+    }
+
+    .drawer-title {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .close-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: none;
+      color: var(--muted);
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .close-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+
+    .drawer-body {
+      padding: 16px 20px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .drawer-body::-webkit-scrollbar { width: 6px; }
+    .drawer-body::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 99px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .bullet-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .bullet-list li {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      padding-left: 14px;
+      position: relative;
+    }
+
+    .bullet-list li::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .formula-box {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #bae6fd;
+      white-space: pre-wrap;
+    }
+
+    .trap-box {
+      background: rgba(251, 191, 36, 0.09);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #fde68a;
+    }
+
+    .quiz-box {
+      background: rgba(52, 211, 153, 0.07);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+
+    .quiz-ans {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(52, 211, 153, 0.35);
+      color: #6ee7b7;
+      display: none;
+    }
+
+    .quiz-ans.show { display: block; }
+
+    .drawer-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .revise-btn {
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
+    }
+
+    .revise-btn.done {
+      background: #10b981;
+      border-color: #10b981;
+      color: #032219;
+      font-weight: 600;
+    }
+
+    .hint-badge {
+      position: fixed;
+      left: 16px;
+      bottom: 84px;
+      z-index: 8;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 11.5px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    @media (max-width: 768px) {
+      .hint-badge, .brand span, .progress-pill { display: none; }
+      .search-input { width: 140px; }
+      .search-input:focus { width: 170px; }
+      .drawer { width: calc(100vw - 24px); right: 12px; top: 70px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+
+  <!-- Top Navigation HUD -->
+  <div class="top-bar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>Operating Systems 3D</h1>
+        <span>GATE CS Complete Revision Map</span>
+      </div>
+    </div>
+
+    <div class="controls-group">
+      <div class="search-wrap">
+        <input type="text" id="searchInput" class="search-input" placeholder="Search Paging, TLB, Semaphores, Banker..." autocomplete="off" />
+        <div id="searchResults" class="search-results"></div>
+      </div>
+      <button id="tourBtn" class="btn" title="Step through syllabus in order">▶ Tour</button>
+      <button id="rotateBtn" class="btn active" title="Toggle gentle 3D rotation">⟳ Orbit</button>
+      <button id="resetBtn" class="btn" title="Reset camera view">Reset</button>
+      <div class="progress-pill">
+        <span id="progressText">0/25</span>
+        <div class="progress-bar-bg"><div id="progressFill" class="progress-bar-fill"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controls Hint -->
+  <div class="hint-badge">
+    Drag to rotate • Scroll to zoom • Click any 3D node for GATE notes • ← / → to step
+  </div>
+
+  <!-- Bottom Pillar Dock -->
+  <div class="bottom-dock" id="pillarDock"></div>
+
+  <!-- Slide-out Revision Drawer -->
+  <aside class="drawer" id="drawer">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-tag" id="drawerTag">Module</div>
+        <h2 class="drawer-title" id="drawerTitle">Node Title</h2>
+      </div>
+      <button class="close-btn" id="closeDrawer" title="Close (Esc)">✕</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+    <div class="drawer-footer">
+      <div style="display:flex; gap:6px;">
+        <button class="btn" id="prevNodeBtn">← Prev</button>
+        <button class="btn" id="nextNodeBtn">Next →</button>
+      </div>
+      <button class="btn revise-btn" id="markRevisedBtn">✓ Mark Revised</button>
+    </div>
+  </aside>
+
+  <!-- Three.js r128 + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    // =========================================================================
+    // 1. COMPLETE GATE CS OPERATING SYSTEMS KNOWLEDGE GRAPH DATA
+    // =========================================================================
+    const PILLARS = {
+      core:     { name: "OS Core",            color: "#f8fafc", hex: 0xf8fafc },
+      proc:     { name: "Processes & Threads",color: "#38bdf8", hex: 0x38bdf8 },
+      sched:    { name: "CPU Scheduling",     color: "#a78bfa", hex: 0xa78bfa },
+      sync:     { name: "Synchronization",    color: "#34d399", hex: 0x34d399 },
+      deadlock: { name: "Deadlocks",          color: "#fbbf24", hex: 0xfbbf24 },
+      mem:      { name: "Memory & Virtual",   color: "#fb7185", hex: 0xfb7185 },
+      disk:     { name: "Files & Disk",       color: "#818cf8", hex: 0x818cf8 }
+    };
+
+    const NODES_DATA = [
+      // --- CENTRAL HUB ---
+      {
+        id: "hub",
+        label: "GATE CS OS",
+        pillar: "core",
+        isHub: true,
+        pos: [0, 0, 0],
+        summary: [
+          "Weightage: 8–10 marks in GATE CS — one of the highest-ROI subjects with predictable numericals.",
+          "6 Core Pillars: Processes/Threads, CPU Scheduling, Synchronization, Deadlocks, Memory/Virtual Memory, and File/Disk Systems.",
+          "Revision Flow: Click any pillar on the bottom dock or hit '▶ Tour' to step through all 25 topics."
+        ],
+        formulas: "High-Yield GATE Numericals:\n• fork() Process Counting & Precedence\n• Gantt Chart (SRTF, RR, Priority) TAT & WT\n• Semaphore Code Tracing (Deadlock / Mutual Exclusion)\n• Banker's Safe Sequence & Min Resources\n• Multi-Level Paging, TLB EMAT & Page Faults\n• UNIX Inode Max File Size & Disk Seek Time",
+        trap: "In OS memory questions, ALWAYS verify if memory is Byte-addressable or Word-addressable, and whether page table entry (PTE) size is rounded to the nearest byte!",
+        quiz: {
+          q: "Which OS module is responsible for switching the CPU from one process to another, and which controls the degree of multiprogramming?",
+          a: "Dispatcher / Short-Term Scheduler switches the CPU; Long-Term Scheduler controls the degree of multiprogramming."
+        }
+      },
+
+      // --- PILLAR 1: PROCESSES & THREADS ---
+      {
+        id: "proc_root",
+        label: "1. Processes & Threads",
+        pillar: "proc",
+        isPillar: true,
+        parent: "hub",
+        pos: [-16, 8, 12],
+        summary: [
+          "Process = Program in execution (Text, Data, Heap, Stack + PCB).",
+          "Covers Process State Transitions, Schedulers, System Calls, User vs Kernel Threads, and fork()."
+        ],
+        formulas: "Schedulers:\n• Long-Term (Job):   New → Ready (controls multiprogramming)\n• Medium-Term:       Swapping (Suspend/Resume)\n• Short-Term (CPU):  Ready → Running (fastest, ms)",
+        trap: "A Context Switch is pure overhead — the system does no useful work while saving/restoring PCB registers and flushing/tagging the TLB.",
+        quiz: {
+          q: "Can a process transition directly from Waiting (Blocked) state to Running state?",
+          a: "No! When I/O completes, a process ALWAYS goes from Waiting → Ready, and must wait for the Short-Term Scheduler to pick it."
+        }
+      },
+      {
+        id: "proc_states",
+        label: "Process States & PCB",
+        pillar: "proc",
+        parent: "proc_root",
+        pos: [-27, 14, 17],
+        summary: [
+          "5 Basic States: New → Ready ⇄ Running → Terminated; Running → Waiting (I/O) → Ready.",
+          "7-State Model adds Suspend-Ready & Suspend-Wait (swapped to disk when RAM is full).",
+          "PCB (Process Control Block) stores: PID, Process State, Program Counter, CPU Registers, Memory Limits, Open Files List.",
+          "Dual-Mode Operation: Mode bit = 0 (Kernel mode, privileged instructions), 1 (User mode). System calls trigger a software interrupt (TRAP)."
+        ],
+        formulas: "Max Processes in States (n processes, k CPUs):\n• Running: at most k\n• Ready:   0 to n\n• Waiting: 0 to n",
+        trap: "Running → Ready happens ONLY on preemption (timer interrupt / higher-priority arrival). Running → Waiting happens on I/O or wait() call.",
+        quiz: {
+          q: "Which transition is triggered when a process's time quantum expires in Round Robin?",
+          a: "Running → Ready (preemption via timer interrupt)."
+        }
+      },
+      {
+        id: "threads_fork",
+        label: "Threads & fork()",
+        pillar: "proc",
+        parent: "proc_root",
+        pos: [-26, 4, 21],
+        summary: [
+          "Threads share: Code, Data, Heap, Open Files, Signals. Each thread has its OWN: Stack, Registers, Program Counter (PC), Thread ID.",
+          "User-Level Threads (ULT): Fast switching (no kernel mode), but ONE blocking system call blocks the ENTIRE process; no true multicore parallelism.",
+          "Kernel-Level Threads (KLT): OS-scheduled, true parallelism, blocking one thread doesn't block others, slower context switch.",
+          "fork() System Call: Creates an exact copy of parent. Returns 0 to child, Child's PID (>0) to parent, -1 on error."
+        ],
+        formulas: "fork() Counting (n consecutive fork() calls):\n• Total Processes = 2^n\n• Child Processes = 2^n - 1\n\nShort-circuit rule in C:\n• fork() && fork() → 3 processes\n• fork() || fork() → 3 processes",
+        trap: "In `fork()` questions with `printf()`, watch out for stdout buffering! If `printf(\"hi\")` has NO `\\n`, the buffer is copied to the child and may print twice.",
+        quiz: {
+          q: "If a program executes `fork(); if (fork() == 0) fork();`, how many total processes are created?",
+          a: "1st fork → 2 procs. 2nd fork → each of the 2 creates a child (2 parents + 2 children = 4). Only the 2 children enter `if` and fork again (+2) → Total = 6 processes."
+        }
+      },
+
+      // --- PILLAR 2: CPU SCHEDULING ---
+      {
+        id: "sched_root",
+        label: "2. CPU Scheduling",
+        pillar: "sched",
+        isPillar: true,
+        parent: "hub",
+        pos: [0, 14, 16],
+        summary: [
+          "Decides which process in the Ready Queue gets the CPU next.",
+          "Objectives: Maximize CPU Utilization & Throughput; Minimize Turnaround Time, Waiting Time, and Response Time."
+        ],
+        formulas: "Core Scheduling Formulas:\n• Turnaround Time (TAT) = Completion Time (CT) − Arrival Time (AT)\n• Waiting Time (WT)     = TAT − Burst Time (BT)\n• Response Time (RT)    = First CPU Time − AT",
+        trap: "For Non-Preemptive algorithms, Waiting Time = Response Time. For Preemptive algorithms (SRTF, RR), RT can be much smaller than WT!",
+        quiz: {
+          q: "If a process arrives at t=2, gets CPU at t=5, finishes at t=14, and has Burst Time = 6, what are its TAT, WT, and RT?",
+          a: "TAT = 14 - 2 = 12; WT = 12 - 6 = 6; RT = 5 - 2 = 3."
+        }
+      },
+      {
+        id: "non_preempt",
+       
